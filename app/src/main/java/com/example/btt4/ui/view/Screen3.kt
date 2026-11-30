@@ -1,4 +1,8 @@
-package com.example.btt4
+package com.example.btt4.ui.view
+
+import com.example.btt4.model.*
+
+import com.example.btt4.*
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,16 +34,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Màn hình 4: Onboarding 3 - Sử dụng đối tượng OOP OnboardingData
+ * Màn hình 3: Onboarding 2 - Sử dụng đối tượng OOP OnboardingData
  */
 @Composable
-fun Screen4(onStart: () -> Unit, onSkip: () -> Unit) {
+fun Screen3(onNext: () -> Unit, onSkip: () -> Unit) {
     // 100% dữ liệu màn hình được đóng gói trong đối tượng OOP
     val data = OnboardingData(
-        imageRes = R.drawable.img_onboarding3,
-        title = "Nhắc đúng lúc",
-        description = "Bật thông báo để UTH Todo nhắc bạn trước hạn chót.",
-        buttonText = "Bắt đầu ngay"
+        imageRes = R.drawable.img_onboarding2,
+        title = "Chia theo Học tập và Cuộc sống",
+        description = "Một việc có nhiều mảng, chia rõ bạn vào mục riêng nhé.",
+        buttonText = "Tiếp tục"
     )
 
     Column(
@@ -120,7 +124,7 @@ fun Screen4(onStart: () -> Unit, onSkip: () -> Unit) {
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // 4. Chỉ báo trang (Trang 3 active)
+        // 4. Chỉ báo trang (Trang 2 active)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -137,22 +141,22 @@ fun Screen4(onStart: () -> Unit, onSkip: () -> Unit) {
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .width(8.dp)
-                    .height(6.dp)
-                    .background(Color(0xFFE2E8F0), RoundedCornerShape(3.dp))
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
                     .width(28.dp)
                     .height(6.dp)
                     .background(Color(0xFF2563EB), RoundedCornerShape(3.dp))
             )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .width(8.dp)
+                    .height(6.dp)
+                    .background(Color(0xFFE2E8F0), RoundedCornerShape(3.dp))
+            )
         }
 
-        // 5. Nút bấm Bắt đầu ngay (Navigation onStart), chữ lấy từ data.buttonText
+        // 5. Nút bấm Tiếp tục (Navigation onNext), chữ lấy từ data.buttonText
         Button(
-            onClick = onStart,
+            onClick = onNext,
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
             shape = RoundedCornerShape(26.dp),
             modifier = Modifier

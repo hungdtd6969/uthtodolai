@@ -1,4 +1,8 @@
-package com.example.btt4
+package com.example.btt4.ui.view
+
+import com.example.btt4.model.*
+
+import com.example.btt4.*
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

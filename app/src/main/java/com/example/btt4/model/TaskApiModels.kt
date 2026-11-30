@@ -1,4 +1,4 @@
-package com.example.btt4
+package com.example.btt4.model
 
 import org.json.JSONArray
 import org.json.JSONObject

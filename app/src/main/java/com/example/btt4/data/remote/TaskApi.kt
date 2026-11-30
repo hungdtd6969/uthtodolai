@@ -1,5 +1,6 @@
-package com.example.btt4
+package com.example.btt4.data.remote
 
+import com.example.btt4.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray

@@ -1,4 +1,4 @@
-package com.example.btt4
+package com.example.btt4.model
 
 /**
  * Mô hình OOP đại diện cho thông tin tài khoản người dùng

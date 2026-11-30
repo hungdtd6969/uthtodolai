@@ -1,4 +1,4 @@
-package com.example.btt4
+package com.example.btt4.model
 data class OnboardingData(
     val imageRes: Int,
     val title: String,

@@ -1,4 +1,4 @@
-package com.example.btt4
+package com.example.btt4.model
 
 data class TaskItem(
     val id: Int,

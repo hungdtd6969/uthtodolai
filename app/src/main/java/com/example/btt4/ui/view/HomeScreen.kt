@@ -1,4 +1,8 @@
-package com.example.btt4
+package com.example.btt4.ui.view
+
+import com.example.btt4.model.*
+
+import com.example.btt4.*
 
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -70,8 +74,13 @@ import java.util.Locale
 fun HomeScreen(
     userData: UserData = UserData(),
     tasks: List<ListTask>,
+    unreadNotificationCount: Int = 0,
+    morningCompletedCount: Int = 0,
+    afternoonCompletedCount: Int = 0,
     onOpenProfile: () -> Unit,
     onOpenTaskList: (String?) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenTask: (Int) -> Unit,
     onToggleTask: (Int) -> Unit,
     onAddTask: () -> Unit
@@ -165,7 +174,8 @@ fun HomeScreen(
                     modifier = Modifier
                         .size(42.dp)
                         .shadow(elevation = 2.dp, shape = CircleShape)
-                        .background(Color.White, CircleShape),
+                        .background(Color.White, CircleShape)
+                        .clickable(onClick = onOpenNotifications),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -174,13 +184,14 @@ fun HomeScreen(
                         tint = Color(0xFF0F172A),
                         modifier = Modifier.size(22.dp)
                     )
-                    // Chấm đỏ thông báo
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .offset(x = 6.dp, y = (-6).dp)
-                            .background(Color(0xFFEF4444), CircleShape)
-                    )
+                    if (unreadNotificationCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .offset(x = 6.dp, y = (-6).dp)
+                                .background(Color(0xFF315CF5), CircleShape)
+                        )
+                    }
                 }
             }
 
@@ -210,6 +221,12 @@ fun HomeScreen(
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Sáng $morningCompletedCount · Chiều $afternoonCompletedCount hoàn thành",
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.9f)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
@@ -576,21 +593,29 @@ fun HomeScreen(
                 // Tab Thông báo
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { }
+                    modifier = Modifier.clickable(onClick = onOpenNotifications)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Thông báo",
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = "Thông báo",
+                            tint = Color(0xFF64748B),
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (unreadNotificationCount > 0) {
+                            Box(
+                                Modifier.size(7.dp).offset(x = 1.dp, y = (-1).dp)
+                                    .background(Color(0xFF315CF5), CircleShape)
+                            )
+                        }
+                    }
                     Text(text = "Thông báo", fontSize = 11.sp, color = Color(0xFF64748B))
                 }
 
                 // Tab Cài đặt
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { }
+                    modifier = Modifier.clickable { onOpenSettings() }
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,

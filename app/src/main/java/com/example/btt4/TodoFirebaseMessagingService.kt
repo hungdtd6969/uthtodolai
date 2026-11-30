@@ -9,17 +9,29 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.example.btt4.data.repository.NotificationRepository
+import com.example.btt4.model.AppNotification
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
-data class FcmNotice(val title: String, val body: String)
+data class FcmNotice(
+    val title: String,
+    val body: String,
+    val id: String = UUID.randomUUID().toString(),
+    val type: String = "PUSH"
+)
 
 object FcmMessageStore {
     private val _latest = MutableStateFlow<FcmNotice?>(null)
     val latest = _latest.asStateFlow()
+    private val _events = MutableSharedFlow<FcmNotice>(extraBufferCapacity = 16)
+    val events = _events
 
     fun show(notice: FcmNotice) {
         _latest.value = notice
+        _events.tryEmit(notice)
     }
 
     fun clear() {
@@ -43,7 +55,16 @@ class TodoFirebaseMessagingService : FirebaseMessagingService() {
             ?: message.data["body"]
             ?: return
 
-        FcmMessageStore.show(FcmNotice(title, body))
+        val notice = FcmNotice(title, body)
+        NotificationRepository(applicationContext).addNotification(
+            AppNotification(
+                id = notice.id,
+                title = title,
+                message = body,
+                type = "PUSH"
+            )
+        )
+        FcmMessageStore.show(notice)
         showSystemNotification(title, body)
     }
 

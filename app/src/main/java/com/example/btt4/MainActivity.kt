@@ -1,5 +1,6 @@
 package com.example.btt4
 
+import com.example.btt4.model.*
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -22,12 +23,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -36,6 +37,12 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.messaging.FirebaseMessaging
 import com.example.btt4.ui.theme.BtT4Theme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.btt4.ui.view.*
+import com.example.btt4.ui.viewmodel.NotificationViewModel
+import com.example.btt4.ui.viewmodel.TaskViewModel
+import com.example.btt4.notification.TaskReminderScheduler
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -85,10 +92,21 @@ class MainActivity : ComponentActivity() {
 fun MainApp() {
     var currentScreen by remember { mutableStateOf(1) }
     var listCategory by remember { mutableStateOf<String?>(null) }
-    val listTasks = remember { mutableStateListOf<ListTask>() }
+    val taskViewModel: TaskViewModel = viewModel()
+    val taskUiState by taskViewModel.uiState.collectAsState()
+    val listTasks = taskUiState.tasks
+    val notificationViewModel: NotificationViewModel = viewModel()
+    val notifications by notificationViewModel.notifications.collectAsState()
+    val completionCounts by notificationViewModel.completionCounts.collectAsState()
+    val unreadNotificationCount = notifications.count { !it.isRead }
     var selectedTask by remember { mutableStateOf<ListTask?>(null) }
     var formReturnScreen by remember { mutableStateOf(8) }
     var currentUser by remember { mutableStateOf(UserData()) }
+    var selectedAppearance by remember { mutableStateOf("Tối") }
+    var selectedAccentColor by remember { mutableStateOf(Color(0xFF315CF5)) }
+    var reminderEnabled by remember { mutableStateOf(true) }
+    var soundEnabled by remember { mutableStateOf(true) }
+    var dailySummaryEnabled by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val completedTasks = listTasks.count { it.isDone }
@@ -99,52 +117,51 @@ fun MainApp() {
         completionPercentage = if (listTasks.isEmpty()) "0%" else "${completedTasks * 100 / listTasks.size}%"
     )
 
-    fun updateLocalTask(updated: ListTask) {
-        val index = listTasks.indexOfFirst { it.id == updated.id }
-        if (index >= 0) listTasks[index] = updated
+    fun updateSelectedTask(updated: ListTask) {
         if (selectedTask?.id == updated.id) selectedTask = updated
     }
 
     fun patchTask(updated: ListTask) {
-        updateLocalTask(updated)
-        coroutineScope.launch {
-            try {
-                TaskApi.updateTask(BuildConfig.MOCK_API_TOKEN, updated)
-            } catch (error: Exception) {
-                Toast.makeText(context, "Không đồng bộ được: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+        val previous = selectedTask
+        updateSelectedTask(updated)
+        val becameDone = previous?.id == updated.id && !previous.isDone && updated.isDone
+        val becamePending = previous?.id == updated.id && previous.isDone && !updated.isDone
+        if (becameDone) {
+            taskViewModel.updateTask(updated) { saved ->
+                TaskReminderScheduler.cancel(context, saved.id)
+                notificationViewModel.addTaskCompleted(saved)
             }
+        } else if (becamePending) {
+            taskViewModel.updateTask(updated) { saved -> TaskReminderScheduler.schedule(context, saved) }
+        } else {
+            taskViewModel.updateTask(updated)
         }
     }
 
     fun toggleTask(id: Int) {
-        val task = listTasks.firstOrNull { it.id == id } ?: return
-        patchTask(task.copy(isDone = !task.isDone))
+        val task = taskViewModel.uiState.value.tasks.firstOrNull { it.id == id } ?: return
+        val updated = task.copy(isDone = !task.isDone)
+        if (updated.isDone) {
+            taskViewModel.updateTask(updated) { saved ->
+                TaskReminderScheduler.cancel(context, saved.id)
+                notificationViewModel.addTaskCompleted(saved)
+            }
+        } else {
+            taskViewModel.updateTask(updated) { saved -> TaskReminderScheduler.schedule(context, saved) }
+        }
     }
+
     fun openTask(id: Int) {
         selectedTask = listTasks.firstOrNull { it.id == id }
         if (selectedTask == null) return
         currentScreen = 9
-        coroutineScope.launch {
-            try {
-                val remoteTask = TaskApi.getTask(BuildConfig.MOCK_API_TOKEN, id).toListTask()
-                if (remoteTask.id == id) updateLocalTask(remoteTask)
-            } catch (error: Exception) {
-                Toast.makeText(context, "Không tải được chi tiết: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
-            }
-        }
+        taskViewModel.loadTask(id) { selectedTask = it }
     }
 
-    LaunchedEffect(Unit) {
-        if (BuildConfig.MOCK_API_TOKEN.isBlank()) {
-            Toast.makeText(context, "Thiếu MOCK_API_TOKEN trong local.properties", Toast.LENGTH_LONG).show()
-        } else {
-            try {
-                val loadedTasks = TaskApi.getTasks(BuildConfig.MOCK_API_TOKEN).map { it.toListTask() }
-                listTasks.clear()
-                listTasks.addAll(loadedTasks)
-            } catch (error: Exception) {
-                Toast.makeText(context, "Không tải được công việc: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
-            }
+    LaunchedEffect(taskUiState.errorMessage) {
+        taskUiState.errorMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            taskViewModel.dismissError()
         }
     }
     fun showFirebaseUser(firebaseUser: FirebaseUser, isGoogleLinked: Boolean) {
@@ -275,11 +292,16 @@ fun MainApp() {
                 6 -> HomeScreen(
                     userData = currentUser,
                     tasks = listTasks,
+                    unreadNotificationCount = unreadNotificationCount,
+                    morningCompletedCount = completionCounts.morning,
+                    afternoonCompletedCount = completionCounts.afternoon,
                     onOpenProfile = { currentScreen = 7 },
                     onOpenTaskList = { category ->
                         listCategory = category
                         currentScreen = 8
                     },
+                    onOpenSettings = { currentScreen = 11 },
+                    onOpenNotifications = { currentScreen = 12 },
                     onOpenTask = { id -> openTask(id) },
                     onToggleTask = { id -> toggleTask(id) },
                     onAddTask = {
@@ -294,8 +316,8 @@ fun MainApp() {
                     tasks = listTasks,
                     initialCategory = listCategory,
                     onOpenHome = { currentScreen = 6 },
-                    onOpenNotifications = { },
-                    onOpenSettings = { },
+                    onOpenNotifications = { currentScreen = 12 },
+                    onOpenSettings = { currentScreen = 11 },
                     onAddTask = { selectedTask = null; formReturnScreen = 8; currentScreen = 10 },
                     onToggleTask = { id -> toggleTask(id) },
                     onOpenTask = { task -> openTask(task.id) }
@@ -309,15 +331,10 @@ fun MainApp() {
                         onEdit = { formReturnScreen = 9; currentScreen = 10 },
                         onUpdateTask = { updated -> patchTask(updated) },
                         onDeleteTask = { id ->
-                            coroutineScope.launch {
-                                try {
-                                    TaskApi.deleteTask(BuildConfig.MOCK_API_TOKEN, id)
-                                    listTasks.removeAll { it.id == id }
-                                    selectedTask = null
-                                    currentScreen = 8
-                                } catch (error: Exception) {
-                                    Toast.makeText(context, "Không xóa được công việc: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
-                                }
+                            taskViewModel.deleteTask(id) {
+                                TaskReminderScheduler.cancel(context, id)
+                                selectedTask = null
+                                currentScreen = 8
                             }
                         }
                     )
@@ -328,24 +345,18 @@ fun MainApp() {
                     task = selectedTask,
                     onCancel = { currentScreen = formReturnScreen },
                     onSave = { savedTask ->
-                        coroutineScope.launch {
-                            try {
-                                if (savedTask.id == 0) {
-                                    val created = TaskApi.createTask(BuildConfig.MOCK_API_TOKEN, savedTask)
-                                    val taskToAdd = savedTask.copy(id = created.id)
-                                    listTasks.add(taskToAdd)
-                                    selectedTask = taskToAdd
-                                    Toast.makeText(context, "Đã thêm công việc", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    TaskApi.updateTask(BuildConfig.MOCK_API_TOKEN, savedTask)
-                                    updateLocalTask(savedTask)
-                                    selectedTask = savedTask
-                                    Toast.makeText(context, "Đã lưu thay đổi", Toast.LENGTH_SHORT).show()
-                                }
-                                currentScreen = 9
-                            } catch (error: Exception) {
-                                Toast.makeText(context, "Không lưu được: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+                        val isNewTask = savedTask.id == 0
+                        taskViewModel.saveTask(savedTask) { saved ->
+                            selectedTask = saved
+                            TaskReminderScheduler.cancel(context, saved.id)
+                            TaskReminderScheduler.schedule(context, saved)
+                            if (isNewTask) {
+                                notificationViewModel.addTaskReminder(saved)
+                                Toast.makeText(context, "Đã thêm công việc", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Đã lưu thay đổi", Toast.LENGTH_SHORT).show()
                             }
+                            currentScreen = 9
                         }
                     }
                 )
@@ -358,6 +369,37 @@ fun MainApp() {
                         currentUser = UserData()
                         currentScreen = 5
                     }
+                )
+
+                // 11. Trang Cài đặt
+                11 -> SettingsScreen(
+                    userData = currentUser,
+                    appearance = selectedAppearance,
+                    onAppearanceChange = { selectedAppearance = it },
+                    accentColor = selectedAccentColor,
+                    onAccentColorChange = { selectedAccentColor = it },
+                    reminderEnabled = reminderEnabled,
+                    onReminderChange = { reminderEnabled = it },
+                    soundEnabled = soundEnabled,
+                    onSoundChange = { soundEnabled = it },
+                    dailySummaryEnabled = dailySummaryEnabled,
+                    onDailySummaryChange = { dailySummaryEnabled = it },
+                    onOpenHome = { currentScreen = 6 },
+                    onOpenTaskList = { listCategory = null; currentScreen = 8 },
+                    onAddTask = { selectedTask = null; formReturnScreen = 11; currentScreen = 10 },
+                    onOpenNotifications = { currentScreen = 12 }
+                )
+
+                // 12. Lịch sử thông báo trong ứng dụng
+                12 -> NotificationScreen(
+                    notifications = notifications,
+                    onScreenOpened = { notificationViewModel.startDemoTimeout() },
+                    onMarkAllRead = { notificationViewModel.markAllAsRead() },
+                    onMarkRead = { notificationViewModel.markAsRead(it) },
+                    onOpenHome = { currentScreen = 6 },
+                    onOpenTaskList = { listCategory = null; currentScreen = 8 },
+                    onAddTask = { selectedTask = null; formReturnScreen = 12; currentScreen = 10 },
+                    onOpenSettings = { currentScreen = 11 }
                 )
             }
         }
