@@ -11,10 +11,10 @@ data class TaskItem(
 }
 
 data class ListTask(
-    val id: Int,
-    val title: String,
-    val category: String,
-    val dueText: String,
+    val id: Int = 0,
+    val title: String = "",
+    val category: String = "",
+    val dueText: String = "",
     val isDone: Boolean = false,
     val priority: String = "medium",
     val deadlineText: String = dueText,
@@ -27,7 +27,35 @@ data class ListTask(
     val dayChoice: String = dueText.substringBefore(", ")
 )
 
-data class TaskSubtask(val id: Int, val title: String, val isDone: Boolean = false)
+data class TaskSubtask(val id: Int = 0, val title: String = "", val isDone: Boolean = false)
+
+val sampleListTasks = listOf(
+    ListTask(1, "Tập thể dục 30 phút", "Cuộc sống", "Hôm nay, 06:30", isDone = true),
+    ListTask(
+        2, "Nộp bài tập Lập trình di động", "Học tập", "Hôm nay, 09:00",
+        isDone = true, priority = "high",
+        note = "Nộp file .zip lên hệ thống của trường. Nhớ kèm ảnh chụp màn hình app chạy trên máy ảo.",
+        subtasks = listOf(
+            TaskSubtask(21, "Hoàn thiện màn hình đăng nhập", true),
+            TaskSubtask(22, "Chụp ảnh màn hình app", true),
+            TaskSubtask(23, "Nén file và nộp bài", false)
+        )
+    ),
+    ListTask(
+        3, "Ôn chương 3 – Cấu trúc dữ liệu", "Học tập", "Hôm nay, 14:00",
+        note = "Tập trung phần cây nhị phân và bảng băm.",
+        subtasks = listOf(
+            TaskSubtask(31, "Đọc lại slide bài giảng", true),
+            TaskSubtask(32, "Làm 10 bài tập cuối chương", false)
+        )
+    ),
+    ListTask(4, "Đi chợ mua đồ cho tuần", "Cuộc sống", "Hôm nay, 17:30", priority = "low", remindText = "Tắt"),
+    ListTask(5, "Gọi điện về nhà", "Cuộc sống", "Ngày mai, 21:00", priority = "low"),
+    ListTask(
+        6, "Họp nhóm đồ án", "Học tập", "Tuần này, 20:00",
+        priority = "high", deadlineText = "Tuần này, 20:00", note = "Chuẩn bị phần demo giao diện."
+    )
+)
 
 data class CategoryData(val title: String, val remainingCount: Int, val isStudy: Boolean)
 

@@ -168,7 +168,7 @@ fun MainApp() {
         val displayName = firebaseUser.displayName
             ?.takeIf { it.isNotBlank() }
             ?: firebaseUser.email?.substringBefore("@")
-            ?: "Người dùng"
+            ?: if (firebaseUser.isAnonymous) "Khách" else "Người dùng"
         val avatarText = displayName
             .split(" ")
             .filter { it.isNotBlank() }
@@ -182,6 +182,7 @@ fun MainApp() {
             avatarText = avatarText,
             isGoogleLinked = isGoogleLinked
         )
+        taskViewModel.listenTasks(firebaseUser.uid)
         currentScreen = 6
     }
 
@@ -278,13 +279,18 @@ fun MainApp() {
                         }
                     },
                     onContinueAsGuest = {
-                        currentUser = UserData(
-                            name = "Minh Anh",
-                            email = "minhanh@example.com",
-                            avatarText = "MA",
-                            isGoogleLinked = false
-                        )
-                        currentScreen = 6
+                        FirebaseAuth.getInstance().signInAnonymously()
+                            .addOnSuccessListener { result ->
+                                result.user?.let { showFirebaseUser(it, isGoogleLinked = false) }
+                                    ?: Toast.makeText(context, "Không tạo được tài khoản khách", Toast.LENGTH_LONG).show()
+                            }
+                            .addOnFailureListener { error ->
+                                Toast.makeText(
+                                    context,
+                                    error.localizedMessage ?: "Không thể dùng thử. Hãy bật đăng nhập ẩn danh trong Firebase.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                     }
                 )
 
@@ -352,9 +358,9 @@ fun MainApp() {
                             TaskReminderScheduler.schedule(context, saved)
                             if (isNewTask) {
                                 notificationViewModel.addTaskReminder(saved)
-                                Toast.makeText(context, "Đã thêm công việc", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Đã lưu trên máy; sẽ tự đồng bộ khi có mạng", Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Đã lưu thay đổi", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Đã lưu trên máy; sẽ tự đồng bộ khi có mạng", Toast.LENGTH_SHORT).show()
                             }
                             currentScreen = 9
                         }
@@ -365,6 +371,7 @@ fun MainApp() {
                     userData = profileUser,
                     onBackToHome = { currentScreen = 6 },
                     onLogout = {
+                        taskViewModel.clearTasks()
                         FirebaseAuth.getInstance().signOut()
                         currentUser = UserData()
                         currentScreen = 5

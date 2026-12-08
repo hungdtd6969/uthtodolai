@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.firebase.database)
     implementation(libs.firebase.inappmessaging.display)
     implementation(libs.firebase.messaging)
+    implementation("com.google.firebase:firebase-firestore:27.2.0")
     implementation(libs.googleid)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
